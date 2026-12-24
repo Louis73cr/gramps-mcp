@@ -133,6 +133,8 @@ GRAMPS_PASSWORD=your-gramps-web-password
 GRAMPS_TREE_ID=your-tree-id  # Find this under System Information in Gramps Web
 ```
 
+**Servers without password login.** If your Gramps Web server only allows OpenID Connect (`GRAMPSWEB_OIDC_DISABLE_LOCAL_AUTH`), set `GRAMPS_REFRESH_TOKEN` instead of the username and password. Log in to Gramps Web in your browser, then copy the `refresh_token` value from the site's local storage (developer tools). It gives the same access as your account and does not expire by default, so treat it like a password.
+
 ## MCP Client Configuration
 
 ### Claude Desktop

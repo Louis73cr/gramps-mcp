@@ -123,17 +123,29 @@ class AuthManager:
         """
         Authenticate with Gramps Web API and get access token.
 
+        Uses the refresh token if one is configured, otherwise the username and
+        password. The refresh token also works on servers where password login is
+        disabled in favour of OpenID Connect.
+
         Returns:
             Access token string
         """
         try:
-            response = await self.client.post(
-                "/token/",
-                json={
-                    "username": self.settings.gramps_username,
-                    "password": self.settings.gramps_password,
-                },
-            )
+            if self.settings.gramps_refresh_token:
+                response = await self.client.post(
+                    "/token/refresh/",
+                    headers={
+                        "Authorization": f"Bearer {self.settings.gramps_refresh_token}"
+                    },
+                )
+            else:
+                response = await self.client.post(
+                    "/token/",
+                    json={
+                        "username": self.settings.gramps_username,
+                        "password": self.settings.gramps_password,
+                    },
+                )
             response.raise_for_status()
 
             data = response.json()
@@ -162,6 +174,10 @@ class AuthManager:
             return self._access_token
 
         except httpx.HTTPStatusError as e:
+            if self.settings.gramps_refresh_token:
+                raise ValueError(
+                    f"Refresh token rejected: HTTP {e.response.status_code}"
+                )
             if e.response.status_code == 403:
                 raise ValueError("Invalid username or password")
             raise ValueError(f"Authentication failed: HTTP {e.response.status_code}")
