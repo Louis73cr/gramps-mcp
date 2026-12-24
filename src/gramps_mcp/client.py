@@ -21,9 +21,10 @@ This module provides a single client class that uses the unified API call system
 for all Gramps Web API operations through the make_api_call method.
 """
 
+import json
 import logging
 import re
-from typing import Dict, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 from urllib.parse import urljoin
 
 import httpx
@@ -41,6 +42,35 @@ class GrampsAPIError(Exception):
     """Custom exception for Gramps Web API errors."""
 
     pass
+
+
+def _gql_to_rules(gql: str) -> str:
+    """
+    Convert a GQL filter to a ``rules`` parameter using the MatchesQuery rule.
+
+    Args:
+        gql: Filter expression, in GQL or GOQL
+
+    Returns:
+        JSON string for the ``rules`` query parameter
+    """
+    # Reason: GOQL only accepts "==" for equality, where GQL used "=".
+    # Quoted strings are matched first so that their content is left alone.
+    expression = re.sub(
+        r"""("[^"]*"|'[^']*')|(?<![=!<>])=(?!=)""",
+        lambda match: match[1] or "==",
+        gql,
+    )
+    return json.dumps({"rules": [{"name": "MatchesQuery", "values": [expression]}]})
+
+
+def _error_messages(messages: Any) -> List[str]:
+    """Return the texts nested in the ``messages`` of an API error."""
+    if isinstance(messages, dict):
+        messages = list(messages.values())
+    if isinstance(messages, list):
+        return [text for item in messages for text in _error_messages(item)]
+    return [str(messages)]
 
 
 class GrampsWebAPIClient:
@@ -104,6 +134,27 @@ class GrampsWebAPIClient:
                     return_headers=return_headers,
                 )
 
+            # Reason: newer Gramps Web API versions replaced the "gql" parameter
+            # with GOQL expressions in filter rules
+            if (
+                response.status_code == 422
+                and params
+                and params.get("gql")
+                and not params.get("rules")
+                and "gql: Unknown field" in response.text
+            ):
+                params = {k: v for k, v in params.items() if k != "gql"} | {
+                    "rules": _gql_to_rules(params["gql"])
+                }
+                return await self._make_request(
+                    method,
+                    url,
+                    params,
+                    json_data,
+                    retry_auth=retry_auth,
+                    return_headers=return_headers,
+                )
+
             response.raise_for_status()
 
             # Handle empty responses
@@ -148,7 +199,11 @@ class GrampsWebAPIClient:
         elif status_code == 404:
             return "Record not found."
         elif status_code == 422:
-            return "Invalid data provided."
+            try:
+                details = _error_messages(error.response.json()["error"]["messages"])
+            except (ValueError, KeyError, TypeError):
+                details = []
+            return " ".join(["Invalid data provided.", *details])[:1000]
         elif status_code >= 500:
             return "Server error. Please try again later."
         else:

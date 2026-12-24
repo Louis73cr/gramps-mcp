@@ -109,7 +109,8 @@ TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {
     "find_type": {
         "description": (
             "Search any entity type using GQL - read gql://documentation "
-            "resource first to understand syntax"
+            "resource first to understand syntax. Newer servers use GOQL: "
+            "gramps_id == 'I0001', 'Smith' in surname, 'York' in name"
         ),
         "schema": SimpleFindParams,
         "handler": find_type_tool,

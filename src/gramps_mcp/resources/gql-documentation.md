@@ -1,5 +1,7 @@
 # GQL - the Gramps Query Language
 
+> **Newer servers (GOQL).** Recent Gramps Web API versions replaced GQL with the [Gramps Object Query Language](https://github.com/dsblank/gramps-object-query-language). Filters are then sent as GOQL, with `=` converted to `==`. Use Python-like expressions without a `class` condition: `gramps_id == 'I0001'`, `surname == 'Smith' and gender == Person.MALE`, `'York' in name` (places), `'census' in text` (notes). An invalid expression returns an error that names the problem. The rest of this page describes GQL.
+
 GQL is a query language for Gramps genealogy databases. Use it to construct search queries for finding specific records.
 
 ## Syntax
